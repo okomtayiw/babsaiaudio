@@ -1,0 +1,34 @@
+# Python environments and generated files
+/venv/
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+/build/
+/dist/
+.coverage
+htmlcov/
+
+# Local configuration (keep the safe example)
+.env
+.env.*
+!.env.example
+*.log
+
+# Runtime data and large audio/model files (root folders only)
+/input/
+/output/
+/storage/
+/models/
+/tmp/
+/test.wav
+
+# Local IDE and OS settings
+/.idea/
+/.vscode/
+Thumbs.db
+Desktop.ini
+.DS_Store

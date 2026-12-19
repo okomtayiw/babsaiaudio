@@ -1,0 +1,13 @@
+# Runtime dependencies, based on the current AudioAI environment.
+# For the tested CPU build, install torch/torchaudio as explained in README.md.
+numpy==1.26.4
+torch==2.5.1
+torchaudio==2.5.1
+demucs==4.0.1
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+python-multipart==0.0.34
+aiofiles==25.1.0
+-r requirements-youtube.txt
