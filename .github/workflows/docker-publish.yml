@@ -1,0 +1,90 @@
+name: Build and publish AudioAI
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'tests/**'
+      - 'requirements*.txt'
+      - 'Dockerfile'
+      - 'docker-entrypoint.sh'
+      - '.dockerignore'
+      - '.gitattributes'
+      - 'deploy/**'
+      - '.github/workflows/docker-publish.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# Serialize publish and deploy, including manual runs. Do not cancel a live rollout.
+concurrency:
+  group: audioai-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      image: ${{ steps.image.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set lowercase image name
+        id: image
+        shell: bash
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/babs-audio-ai" >> "$GITHUB_OUTPUT"
+      - name: Free disk for CUDA image
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Dockerfile validation stage runs existing unit tests, pip check, imports,
+      # exact CUDA wheel checks and CPU model load before production can be pushed.
+      - name: Test, validate, build and publish (no GPU required)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          target: production
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=audioai-amd64
+          cache-to: type=gha,scope=audioai-amd64,mode=min,ignore-error=true
+          provenance: false
+          sbom: false
+
+  deploy:
+    needs: publish
+    if: vars.ENABLE_SALAD_DEPLOY == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Update existing SaladCloud group and validate rollout
+        env:
+          SALAD_API_KEY: ${{ secrets.SALAD_API_KEY }}
+          SALAD_ORGANIZATION: ${{ vars.SALAD_ORGANIZATION }}
+          SALAD_PROJECT: ${{ vars.SALAD_PROJECT }}
+          SALAD_CONTAINER_GROUP: ${{ vars.SALAD_CONTAINER_GROUP }}
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          SALAD_GATEWAY_URL: ${{ vars.SALAD_GATEWAY_URL }}
+          SALAD_GATEWAY_API_KEY: ${{ secrets.SALAD_GATEWAY_API_KEY }}
+          DEPLOY_IMAGE: ${{ needs.publish.outputs.image }}:${{ github.sha }}
+        run: python deploy/salad_deploy.py

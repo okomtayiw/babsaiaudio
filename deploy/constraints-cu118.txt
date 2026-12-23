@@ -1,0 +1,5 @@
+# Production only. Keep local CPU requirements unchanged.
+torch==2.5.1+cu118
+torchaudio==2.5.1+cu118
+numpy==1.26.4
+demucs==4.0.1
