@@ -18,7 +18,7 @@ RUN python -m pip install torch==2.5.1+cu118 torchaudio==2.5.1+cu118 \
         --index-url https://download.pytorch.org/whl/cu118 \
     && python -m pip install -c /opt/audioai/constraints-cu118.txt -r requirements.txt \
     && python -m pip check
-ENV APP_NAME=AudioAI APP_VERSION=1.0.0 APP_HOST=:: APP_PORT=8000 \
+ENV APP_NAME=AudioAI APP_VERSION=1.0.0 APP_HOST=:: APP_PORT=8888 \
     STORAGE_PATH=/var/opt/audioai/storage TORCH_HOME=/var/opt/audioai/models \
     DEMUCS_MODEL=htdemucs_6s DEMUCS_DEVICE=cuda DEMUCS_THREADS=6 DEMUCS_SEGMENT=7 \
     MAX_UPLOAD_SIZE_MB=100 YOUTUBE_MAX_DURATION_SECONDS=900 \
@@ -46,6 +46,6 @@ FROM dependencies AS production
 COPY --from=validation /tmp/audioai-validation-ok /opt/audioai/validation-ok
 COPY --chown=app:app app ./app
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-EXPOSE 8000
+EXPOSE 8888
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

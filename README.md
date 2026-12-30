@@ -10,11 +10,11 @@ Open the project folder in VS Code. Run these commands in the PowerShell termina
 
 ```powershell
 cd D:\AudioAI
-.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8888
 ```
 
-Open http://127.0.0.1:8000/docs to try the API.
-Open http://127.0.0.1:8000/health to check the server.
+Open http://127.0.0.1:8888/docs to try the API.
+Open http://127.0.0.1:8888/health to check the server.
 
 Press Ctrl+C to stop the server. If a job is still running, the server waits for it to finish.
 
@@ -33,7 +33,7 @@ py -3.11 -m venv venv
 .\venv\Scripts\python.exe -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
-.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8888
 ```
 
 Run these commands from the main project folder so the app can find `.env` and its data folders.
@@ -59,16 +59,16 @@ For YouTube instructions and download limits, see [YOUTUBE.md](YOUTUBE.md) (in I
 ## Access the app on your local network
 
 ```powershell
-.\venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+.\venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8888
 ```
 
-If the server IP is `192.168.100.8`, open http://192.168.100.8:8000/docs
+If the server IP is `192.168.100.8`, open http://192.168.100.8:8888/docs
 from another device on the same network.
 
 If Windows Firewall blocks the connection, run this command in PowerShell as Administrator:
 
 ```powershell
-New-NetFirewallRule -DisplayName "AudioAI TCP 8000 LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8000 -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName "AudioAI TCP 8888 LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8888 -RemoteAddress LocalSubnet
 ```
 
 `APP_HOST` and `APP_PORT` in `.env` do not set the Uvicorn command options automatically.

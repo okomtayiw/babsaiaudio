@@ -13,7 +13,7 @@ git push main -> GitHub Actions standard Linux runner -> private GHCR image
                                                       |
                          optional PATCH to existing SaladCloud container group
                                                       |
-client -> HTTPS Container Gateway -> IPv6 port 8000 -> FastAPI (one worker)
+client -> HTTPS Container Gateway -> IPv6 port 8888 -> FastAPI (one worker)
                                                       |
                             one background thread -> FFmpeg / Demucs / yt-dlp
 ```
@@ -66,7 +66,7 @@ Build locally when Docker is available:
 
 ```sh
 docker buildx build --platform linux/amd64 --load -t audioai:local .
-docker run --rm --gpus all -p 8000:8000 audioai:local
+docker run --rm --gpus all -p 8888:8888 audioai:local
 ```
 
 The build needs network access for packages and Meta model downloads, several GB
@@ -84,7 +84,7 @@ SaladCloud environment values override them. Do not upload your development `.en
 APP_NAME=AudioAI
 APP_VERSION=1.0.0
 APP_HOST=::
-APP_PORT=8000
+APP_PORT=8888
 STORAGE_PATH=/var/opt/audioai/storage
 TORCH_HOME=/var/opt/audioai/models
 DEMUCS_MODEL=htdemucs_6s
@@ -165,17 +165,17 @@ SaladCloud portal **once**, in the intended organization/project:
 5. Enable automatic start and the restart policy that restarts failed containers.
 6. Set the environment above, or accept the image defaults. Do not add credentials
    as plain application environment variables unless required by the platform.
-7. **Enable Container Gateway during group creation**, select HTTP port **8000**,
+7. **Enable Container Gateway during group creation**, select HTTP port **8888**,
    and preferably enable Gateway authentication. Do not rely on adding a Gateway
    later to an existing group without one. The app must listen on IPv6 `::`.
-   Use the generated HTTPS hostname; the public URL does not need `:8000`.
+   Use the generated HTTPS hostname; the public URL does not need `:8888`.
 8. Configure the health probes below. Allow enough startup time for GPU and model
    verification. Review the estimated SaladCloud charges before starting.
 9. Start the group, inspect logs and run an end-to-end separation test.
 10. Save the group slugs and Gateway URL in GitHub variables. Configure secrets,
     then set `ENABLE_SALAD_DEPLOY=true` only when automatic updates are wanted.
 
-Suggested HTTP probes on internal port 8000, path `/health`, scheme HTTP:
+Suggested HTTP probes on internal port 8888, path `/health`, scheme HTTP:
 
 | Probe | Initial delay | Period | Timeout | Failure threshold | Success threshold |
 | --- | --- | --- | --- | --- | --- |
