@@ -28,6 +28,7 @@ RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --create-home app 
     && mkdir -p /var/opt/audioai/storage /var/opt/audioai/models \
     && chown -R app:app /opt/audioai /var/opt/audioai
 COPY --chown=app:app deploy/check_runtime.py /opt/audioai/check_runtime.py
+COPY --chown=app:app deploy/configure_logging.py /opt/audioai/configure_logging.py
 USER app
 # This loads weights on CPU, and stores all checkpoints in an image layer.
 RUN python /opt/audioai/check_runtime.py build
@@ -35,6 +36,7 @@ RUN python /opt/audioai/check_runtime.py build
 FROM dependencies AS validation
 COPY --chown=app:app app ./app
 COPY --chown=app:app deploy/salad_deploy.py ./deploy/salad_deploy.py
+COPY --chown=app:app deploy/configure_logging.py ./deploy/configure_logging.py
 # Test tools and test files are not carried into the production stage.
 RUN --mount=type=bind,source=tests,target=/tmp/audioai-tests \
     python -m pip install --user -r requirements-test.txt \

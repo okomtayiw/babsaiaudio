@@ -10,6 +10,7 @@ from app.config.settings import settings
 from app.controllers.audio_controller import router as audio_router
 from app.controllers.job_controller import router as job_router
 from app.workers.audio_worker import audio_worker
+from app.request_logging import RequestLoggingMiddleware
 
 
 logging.basicConfig(
@@ -57,6 +58,8 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
+
+app.add_middleware(RequestLoggingMiddleware)
 
 app.include_router(audio_router)
 app.include_router(job_router)

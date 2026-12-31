@@ -56,8 +56,8 @@ Demucs subprocess loads it for each job. Startup does not run full GPU separatio
 
 Uvicorn starts with `exec`, one worker and IPv6 host `::`. Logs go to stdout/stderr.
 SIGTERM reaches Uvicorn, which calls the existing worker shutdown handler.
-`UVICORN_LOG_LEVEL` defaults to `info` and controls Uvicorn logs; application logging
-still uses its existing INFO configuration. `UVICORN_GRACEFUL_SHUTDOWN_SECONDS`
+`UVICORN_LOG_LEVEL` defaults to `info` and controls Uvicorn and application Python
+logs in production. `UVICORN_GRACEFUL_SHUTDOWN_SECONDS`
 defaults to 120. The existing worker waits for queued work and does not cancel
 Demucs/download subprocesses. Platform termination deadlines can interrupt jobs;
 the Uvicorn timeout does not guarantee completion of that background queue.
@@ -190,6 +190,48 @@ queue length, or disk capacity during operation. Tune probes after observing rea
 startup times. A model validation failure leaves the API unstarted.
 
 ## Logs and REST checks
+
+The production entrypoint also writes application Python logs, exception
+tracebacks, Uvicorn startup/error logs and HTTP access logs to:
+
+```text
+/var/opt/audioai/storage/logs/audioai.log
+```
+
+HTTP logs include a generated request ID, method, path, query parameter names,
+status, elapsed time, and redacted JSON request/response bodies. The request ID
+is internal to the logs; no response header or API schema is changed. Only JSON
+bodies up to 8192 bytes are inspected. Larger bodies are omitted, and audio,
+multipart uploads and other binary bodies are represented only by byte counts.
+Bodies are observed as the application consumes/sends them; logging does not
+pre-read uploads or delay streaming responses. Request headers, cookies, query
+values and audio contents are not logged. Common credential fields in JSON and
+URL query strings are redacted. Avoid submitting sensitive data in arbitrary
+JSON fields or URL paths; this is not a general-purpose secret detector.
+
+Worker logs identify queued/started/completed/failed jobs by job ID, stage
+transitions (DOWNLOADING, PREPROCESSING, SEPARATING, FINALIZING), durations,
+YouTube download size and command start/completion/failure. A 202 HTTP response
+means accepted, not completed; correlate its JSON jobId with worker events.
+
+The path follows `STORAGE_PATH`. Files rotate at 10 MiB with five backups
+(`audioai.log.1` through `.5`), approximately 60 MiB total. Logs still go to the
+console. `UVICORN_LOG_LEVEL` controls the configured root and Uvicorn log levels.
+This configuration applies only through the production entrypoint; local startup
+keeps its existing logging. In an SSH terminal, follow the current file across
+rotation with:
+
+```sh
+tail -n 100 -F /var/opt/audioai/storage/logs/audioai.log
+```
+
+Press Ctrl+C to stop following; the API keeps running. Python worker exceptions
+include the job ID and traceback. Raw FFmpeg/Demucs subprocess output and the
+pre-Uvicorn GPU startup check still go to the container console, not this file.
+The log can contain request paths and diagnostic error details; restrict access.
+It is ephemeral and can be lost with the instance. Use external logging for
+durable history. File logging requires building and deploying the updated image;
+it does not appear automatically in an already-running old image.
 
 Open the group's instances and container logs in the SaladCloud portal. Check
 startup package/GPU messages and Uvicorn logs. For longer retention, configure a

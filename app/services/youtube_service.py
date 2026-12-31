@@ -17,6 +17,7 @@ class YouTubeDownloadError(Exception):
 class YouTubeService:
     def download(self, job_id: str, url: str) -> Path:
         url = YouTubeRequest(url=url).url
+        logger.info("youtube.download.started job_id=%s", job_id)
         directory = settings.storage_path.resolve() / "uploads" / job_id
         directory.mkdir(parents=True, exist_ok=False)
         max_size = settings.youtube_max_download_size_mb * 1024 * 1024
@@ -51,8 +52,11 @@ class YouTubeService:
                 )
             if not 0 < files[0].stat().st_size <= max_size:
                 raise YouTubeDownloadError("Ukuran audio kosong atau melewati batas unduhan.")
+            logger.info("youtube.download.completed job_id=%s bytes=%s", job_id,
+                        files[0].stat().st_size)
             return files[0]
         except subprocess.TimeoutExpired as exc:
+            logger.warning("youtube.download.timeout job_id=%s", job_id)
             shutil.rmtree(directory, ignore_errors=True)
             raise YouTubeDownloadError("Pengambilan audio melewati batas waktu. Coba kembali.") from exc
         except Exception:

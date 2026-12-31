@@ -4,6 +4,7 @@ import sys
 import shutil
 import subprocess
 import logging
+import time
 
 from pathlib import Path
 from app.config.settings import settings
@@ -16,11 +17,17 @@ class SeparationService:
 
     def run_command(self, command, env=None):
 
-        subprocess.run(
-            command,
-            env=env,
-            check=True
-        )
+        started = time.monotonic()
+        tool = "demucs" if "demucs" in command else Path(command[0]).name
+        logger.info("audio.command.started tool=%s", tool)
+        try:
+            subprocess.run(command, env=env, check=True)
+        except Exception:
+            logger.exception("audio.command.failed tool=%s duration_seconds=%.3f",
+                             tool, time.monotonic() - started)
+            raise
+        logger.info("audio.command.completed tool=%s duration_seconds=%.3f",
+                    tool, time.monotonic() - started)
 
     def preprocess(self, source: Path, target: Path):
 

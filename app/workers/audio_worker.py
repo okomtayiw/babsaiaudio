@@ -1,5 +1,6 @@
 
 import logging
+import time
 
 from pathlib import Path
 from datetime import datetime, timezone
@@ -25,6 +26,7 @@ class AudioWorker:
 
     def submit(self, job_id: str, source: Path):
 
+        logger.info("job.queued job_id=%s source=upload", job_id)
         self.executor.submit(
             self.process,
             job_id,
@@ -32,9 +34,17 @@ class AudioWorker:
         )
 
     def submit_youtube(self, job_id: str, url: str):
+        logger.info("job.queued job_id=%s source=youtube", job_id)
         self.executor.submit(self.process, job_id, None, url)
 
     def process(self, job_id: str, source: Path | None, youtube_url: str | None = None):
+
+        started = time.monotonic()
+        logger.info("job.started job_id=%s", job_id)
+
+        def on_stage(stage):
+            logger.info("job.stage job_id=%s stage=%s", job_id, stage)
+            return job_repository.update(job_id, stage=stage)
 
         try:
 
@@ -44,6 +54,7 @@ class AudioWorker:
             )
 
             if youtube_url is not None:
+                logger.info("job.stage job_id=%s stage=DOWNLOADING", job_id)
                 job_repository.update(job_id, stage="DOWNLOADING")
                 source = youtube_service.download(job_id, youtube_url)
                 job_repository.update(job_id, filename=source.name)
@@ -51,10 +62,7 @@ class AudioWorker:
             separation_service.process(
                 job_id,
                 source,
-                on_stage=lambda stage: job_repository.update(
-                    job_id,
-                    stage=stage
-                )
+                on_stage=on_stage
             )
 
             job_repository.update(
@@ -63,6 +71,8 @@ class AudioWorker:
                 stage="COMPLETED",
                 completed_at=datetime.now(timezone.utc)
             )
+            logger.info("job.completed job_id=%s duration_seconds=%.3f", job_id,
+                        time.monotonic() - started)
 
         except Exception as exc:
 
@@ -77,6 +87,8 @@ class AudioWorker:
                 stage="FAILED",
                 error=str(exc) if isinstance(exc, YouTubeDownloadError) else "Audio processing failed"
             )
+            logger.error("job.failed job_id=%s duration_seconds=%.3f", job_id,
+                         time.monotonic() - started)
 
     def shutdown(self):
 
