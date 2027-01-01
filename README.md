@@ -3,6 +3,8 @@
 AudioAI is a FastAPI backend that uses Demucs to separate audio into five tracks:
 vocals, drums, bass, guitar, and other instruments (including piano).
 You can upload a file or use a YouTube URL.
+The five downloads are 320 kbps MP3 files (`audio/mpeg`). Demucs uses WAV
+internally. Final export requires FFmpeg with the libmp3lame encoder.
 
 ## Run the existing project
 

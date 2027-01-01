@@ -84,7 +84,7 @@ def get_result(job_id: str, request: Request):
             settings.storage_path
             / "results"
             / job_id
-            / f"{stem}.wav"
+            / f"{stem}.mp3"
         )
 
         if not path.is_file():
@@ -96,9 +96,9 @@ def get_result(job_id: str, request: Request):
 
         tracks.append({
             "stem": stem,
-            "filename": f"{stem}.wav",
+            "filename": path.name,
             "fileSize": path.stat().st_size,
-            "contentType": "audio/wav",
+            "contentType": "audio/mpeg",
             "url": str(
                 request.url_for(
                     "get_audio_file",
@@ -136,7 +136,7 @@ def get_audio_file(job_id: str, stem: str):
         settings.storage_path
         / "results"
         / job_id
-        / f"{stem}.wav"
+        / f"{stem}.mp3"
     )
 
     if not path.is_file():
@@ -148,7 +148,7 @@ def get_audio_file(job_id: str, stem: str):
 
     return FileResponse(
         path=path,
-        media_type="audio/wav",
-        filename=f"{stem}.wav",
+        media_type="audio/mpeg",
+        filename=path.name,
         content_disposition_type="inline"
     )

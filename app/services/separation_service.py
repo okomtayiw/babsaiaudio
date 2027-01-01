@@ -73,18 +73,17 @@ class SeparationService:
 
         self.run_command(command, env=env)
 
-    def merge_other(self, source: Path, target: Path):
-
-        self.run_command([
-            "ffmpeg",
-            "-y",
-            "-i", str(source / "other.wav"),
-            "-i", str(source / "piano.wav"),
-            "-filter_complex",
-            "amix=inputs=2:duration=longest:normalize=0",
-            "-c:a", "pcm_f32le",
-            str(target)
-        ])
+    def export_mp3(self, source: Path, results: Path):
+        for stem in ("vocals", "drums", "bass", "guitar", "other"):
+            command = ["ffmpeg", "-y", "-i", str(source / f"{stem}.wav")]
+            if stem == "other":
+                command.extend([
+                    "-i", str(source / "piano.wav"),
+                    "-filter_complex", "amix=inputs=2:duration=longest:normalize=0",
+                ])
+            self.run_command(command + [
+                "-c:a", "libmp3lame", "-b:a", "320k", str(results / f"{stem}.mp3")
+            ])
 
     def process(self, job_id, source, on_stage):
 
@@ -117,22 +116,7 @@ class SeparationService:
 
             on_stage("FINALIZING")
 
-            for stem in [
-                "vocals",
-                "drums",
-                "bass",
-                "guitar"
-            ]:
-
-                shutil.copy2(
-                    stem_dir / f"{stem}.wav",
-                    results / f"{stem}.wav"
-                )
-
-            self.merge_other(
-                stem_dir,
-                results / "other.wav"
-            )
+            self.export_mp3(stem_dir, results)
 
             return results
 
