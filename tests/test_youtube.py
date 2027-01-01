@@ -1,3 +1,4 @@
+import base64
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,7 +7,7 @@ from unittest.mock import patch
 from yt_dlp.utils import match_filter_func
 
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from app.main import app
 from app.config.settings import settings
@@ -20,6 +21,47 @@ URL = "https://www.youtube.com/watch?v=BaW_jenozKc"
 
 
 class YouTubeTests(unittest.TestCase):
+    def test_cookie_file_lifetime(self):
+        data = b"# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tfake-secret\n"
+        secret = SecretStr(base64.b64encode(data).decode())
+        for outcome in ("success", "failure", "timeout"):
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as tmp, patch.multiple(
+                settings, storage_path=Path(tmp), youtube_cookies_enabled=True, youtube_cookies_base64=secret
+            ):
+                paths = []
+
+                def download(command, **kwargs):
+                    path = Path(command[command.index("--cookies") + 1])
+                    paths.append(path)
+                    self.assertEqual(path.read_bytes(), data)
+                    self.assertNotIn("YOUTUBE_COOKIES_BASE64", kwargs["env"])
+                    if outcome == "timeout":
+                        raise TimeoutExpired(command, 1)
+                    if outcome == "failure":
+                        return CompletedProcess(command, 1, "", "fake-secret")
+                    (Path(tmp) / "uploads/job/original.webm").write_bytes(b"audio")
+                    return CompletedProcess(command, 0, "", "")
+
+                with patch("app.services.youtube_service.subprocess.run", side_effect=download), \
+                        self.assertLogs("app.services.youtube_service", level="INFO") as logs:
+                    if outcome == "success":
+                        youtube_service.download("job", URL)
+                    else:
+                        with self.assertRaises(YouTubeDownloadError):
+                            youtube_service.download("job", URL)
+                self.assertFalse(paths[0].exists())
+                self.assertNotIn("fake-secret", str(logs.output))
+
+    def test_bad_cookies_fail_before_download(self):
+        for value in ("", "!!!", "YWJj"):
+            with tempfile.TemporaryDirectory() as tmp, patch.multiple(
+                settings, storage_path=Path(tmp), youtube_cookies_enabled=True,
+                youtube_cookies_base64=SecretStr(value)
+            ), patch("app.services.youtube_service.subprocess.run") as run:
+                with self.assertRaises(YouTubeDownloadError):
+                    youtube_service.download("job", URL)
+                run.assert_not_called()
+
     def test_download_filter_rejects_live_long_and_unknown_duration(self):
         check = match_filter_func("duration <= 900 & !is_live & !is_upcoming")
         self.assertIsNone(check({"duration": 10}, incomplete=False))
@@ -72,6 +114,7 @@ class YouTubeTests(unittest.TestCase):
                 path = Path(tmp) / "uploads" / "job" / "original.webm"
                 path.write_bytes(b"audio")
                 self.assertIn("--no-playlist", command)
+                self.assertNotIn("--cookies", command)
                 self.assertIn("--max-filesize", command)
                 self.assertIn("duration <= 900 & !is_live & !is_upcoming", command)
                 self.assertEqual(command[-1], URL)

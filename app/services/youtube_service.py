@@ -1,4 +1,8 @@
+import base64
 import logging
+import os
+import tempfile
+from contextlib import ExitStack
 import shutil
 import subprocess
 import sys
@@ -15,6 +19,21 @@ class YouTubeDownloadError(Exception):
 
 
 class YouTubeService:
+    def _cookie_file(self, stack: ExitStack) -> Path:
+        try:
+            data = base64.b64decode(settings.youtube_cookies_base64.get_secret_value().strip(), validate=True)
+            lines = data.decode("utf-8-sig").splitlines()
+        except ValueError:
+            raise YouTubeDownloadError("Konfigurasi Base64 cookies YouTube tidak valid.") from None
+        if not lines or lines[0] not in ("# Netscape HTTP Cookie File", "# HTTP Cookie File") or not any(
+            len(line.split("\t")) == 7 and not line.removeprefix("#HttpOnly_").startswith("#")
+            for line in lines[1:]
+        ):
+            raise YouTubeDownloadError("Cookies YouTube harus berupa file Netscape yang tidak kosong.")
+        path = Path(stack.enter_context(tempfile.TemporaryDirectory())) / "cookies.txt"
+        path.write_bytes(("\n".join(lines) + "\n").encode())
+        return path
+
     def download(self, job_id: str, url: str) -> Path:
         url = YouTubeRequest(url=url).url
         logger.info("youtube.download.started job_id=%s", job_id)
@@ -32,12 +51,21 @@ class YouTubeService:
             "--output", str(directory / "original.%(ext)s"), url,
         ]
         try:
-            result = subprocess.run(
-                command, capture_output=True, text=True, encoding="utf-8",
-                errors="replace", timeout=settings.youtube_download_timeout_seconds,
-            )
+            with ExitStack() as stack:
+                if settings.youtube_cookies_enabled:
+                    command[-1:-1] = ["--cookies", str(self._cookie_file(stack))]
+                env = {k: v for k, v in os.environ.items() if k.upper() != "YOUTUBE_COOKIES_BASE64"}
+                result = subprocess.run(
+                    command, capture_output=True, text=True, encoding="utf-8", env=env,
+                    errors="replace", timeout=settings.youtube_download_timeout_seconds,
+                )
             if result.returncode:
-                logger.error("YouTube download failed for %s: %s", job_id, result.stderr[-4000:])
+                # Malformed cookie warnings can include the entire cookie line.
+                detail = result.stderr[-4000:]
+                if settings.youtube_cookies_enabled:
+                    detail = next((s for s in ("HTTP Error 429", "LOGIN_REQUIRED", "Sign in to confirm")
+                                   if s in result.stderr), f"exit code {result.returncode}")
+                logger.error("YouTube download failed for %s: %s", job_id, detail)
                 raise YouTubeDownloadError(
                     "Tidak dapat mengambil audio YouTube. Pastikan video publik dan tersedia; "
                     "periksa koneksi serta log server."

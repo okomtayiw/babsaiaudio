@@ -1,5 +1,6 @@
 
 from pathlib import Path
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
     youtube_max_duration_seconds: int = 900
     youtube_max_download_size_mb: int = 100
     youtube_download_timeout_seconds: int = 300
+    youtube_cookies_enabled: bool = False
+    youtube_cookies_base64: SecretStr = SecretStr("")
 
     model_config = SettingsConfigDict(
         env_file=".env",

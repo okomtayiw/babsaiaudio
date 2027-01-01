@@ -16,6 +16,7 @@ htmlcov/
 .env
 .env.*
 !.env.example
+*cookies*.txt
 *.log
 
 # Runtime data and large audio/model files (root folders only)

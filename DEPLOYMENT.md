@@ -189,6 +189,18 @@ before this endpoint can serve. The endpoint does not inspect GPU utilization,
 queue length, or disk capacity during operation. Tune probes after observing real
 startup times. A model validation failure leaves the API unstarted.
 
+## Optional YouTube cookies
+
+Leave `YOUTUBE_COOKIES_ENABLED=false` and `YOUTUBE_COOKIES_BASE64` empty for anonymous downloads.
+To enable authentication, deploy the updated image and set `YOUTUBE_COOKIES_ENABLED=true`
+and `YOUTUBE_COOKIES_BASE64` to the single-line Base64 encoding of a Netscape cookies.txt
+export scoped to youtube.com. Apply the new environment to the container group.
+Base64 offers no encryption. Only use a trusted deployment with restricted access to
+environment values. Never commit the file or value. All YouTube jobs share this account.
+Each download uses a private temporary directory removed on success, error or timeout.
+Invalid or missing configuration fails the YouTube job. Authentication does not guarantee
+access or resolve rate limits. To disable, set the flag to false and remove the secret.
+
 ## Logs and REST checks
 
 The production entrypoint also writes application Python logs, exception

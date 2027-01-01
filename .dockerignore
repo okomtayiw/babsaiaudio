@@ -38,6 +38,7 @@ temp
 **/*.pem
 **/*.key
 **/*credentials*
+**/*cookies*.txt
 **/*secret*
 .aws
 .ssh
